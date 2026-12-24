@@ -1,4 +1,3 @@
-
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -33,8 +32,6 @@ from engine.prediction_engine import (
     load_model,
     calculate_match_prediction
 )
-
-from engine.football_api import get_api_status
 
 
 # ==========================================
@@ -190,7 +187,7 @@ page = st.sidebar.radio(
         "Data Laboratory",
         "Model Center",
         "API Connection",
-        "Global Competitions"
+        "Global Competitions",
         "About"
     ]
 )
@@ -282,10 +279,7 @@ if page == "Dashboard":
     col1, col2, col3, col4 = st.columns(4)
 
     with col1:
-        st.metric(
-            "Platform",
-            "Operational"
-        )
+        st.metric("Platform", "Operational")
 
     with col2:
         st.metric(
@@ -304,22 +298,14 @@ if page == "Dashboard":
             "api_connection_status",
             "Not tested"
         )
-
-        st.metric(
-            "Football API",
-            api_state
-        )
+        st.metric("Football API", api_state)
 
     st.divider()
 
     if model_status:
-        st.success(
-            "Prediction model loaded successfully."
-        )
+        st.success("Prediction model loaded successfully.")
     else:
-        st.error(
-            f"Prediction engine unavailable: {model_error}"
-        )
+        st.error(f"Prediction engine unavailable: {model_error}")
 
     st.subheader("Intelligence Modules")
 
@@ -420,7 +406,6 @@ if page == "Dashboard":
 # MATCH PREDICTOR
 # ==========================================
 
-
 elif page == "Match Predictor":
 
     st.title("⚽ Match Predictor")
@@ -431,7 +416,6 @@ elif page == "Match Predictor":
     )
 
     if not model_status:
-
         st.error("Prediction model unavailable.")
         st.stop()
 
@@ -447,7 +431,6 @@ elif page == "Match Predictor":
         )
 
     with col2:
-
         away_options = [
             team for team in teams
             if team != home_team
@@ -562,7 +545,6 @@ elif page == "Match Predictor":
             )
 
         except Exception as error:
-
             st.error(f"Prediction failed: {error}")
 
 
@@ -574,9 +556,7 @@ elif page == "Data Laboratory":
 
     st.title("📊 Football Data Laboratory")
 
-    st.caption(
-        "Explore historical football datasets."
-    )
+    st.caption("Explore historical football datasets.")
 
     uploaded_file = st.file_uploader(
         "Upload CSV or Excel dataset",
@@ -623,10 +603,7 @@ elif page == "Data Laboratory":
             )
 
         except Exception as error:
-
-            st.error(
-                f"Could not read dataset: {error}"
-            )
+            st.error(f"Could not read dataset: {error}")
 
 
 # ==========================================
@@ -637,9 +614,7 @@ elif page == "Model Center":
 
     st.title("🧠 Model Research Center")
 
-    st.caption(
-        "Prediction algorithms and model experiments."
-    )
+    st.caption("Prediction algorithms and model experiments.")
 
     models = pd.DataFrame({
         "Model": [
@@ -670,9 +645,7 @@ elif page == "Model Center":
 
     if model_status:
 
-        st.write(
-            model.get("model_name", "Unknown")
-        )
+        st.write(model.get("model_name", "Unknown"))
 
         st.metric(
             "Training Matches",
@@ -702,9 +675,7 @@ elif page == "API Connection":
 
     st.title("🌐 API-Football Connection")
 
-    st.caption(
-        "External football data infrastructure."
-    )
+    st.caption("External football data infrastructure.")
 
     st.markdown(
         """
@@ -727,9 +698,7 @@ elif page == "API Connection":
 
         try:
 
-            with st.spinner(
-                "Connecting to API-Football..."
-            ):
+            with st.spinner("Connecting to API-Football..."):
 
                 api_data = get_api_status()
 
@@ -737,9 +706,7 @@ elif page == "API Connection":
                 get_status_details(api_data)
             )
 
-            st.session_state[
-                "api_connection_status"
-            ] = "Connected"
+            st.session_state["api_connection_status"] = "Connected"
 
             st.success(
                 "PITCHMIND AI successfully connected "
@@ -750,16 +717,8 @@ elif page == "API Connection":
 
             c1, c2, c3 = st.columns(3)
 
-            c1.metric(
-                "Connection",
-                "Successful"
-            )
-
-            c2.metric(
-                "Subscription",
-                str(plan)
-            )
-
+            c1.metric("Connection", "Successful")
+            c2.metric("Subscription", str(plan))
             c3.metric(
                 "Subscription Active",
                 (
@@ -775,42 +734,24 @@ elif page == "API Connection":
 
                 c1, c2 = st.columns(2)
 
-                c1.metric(
-                    "Requests Used",
-                    str(current)
-                )
-
-                c2.metric(
-                    "Daily Request Limit",
-                    str(daily_limit)
-                )
+                c1.metric("Requests Used", str(current))
+                c2.metric("Daily Request Limit", str(daily_limit))
 
                 if daily_limit:
-                    usage = min(
-                        current / daily_limit,
-                        1.0
-                    )
-
+                    usage = min(current / daily_limit, 1.0)
                     st.progress(usage)
-
                     st.caption(
                         f"{usage * 100:.1f}% of the daily "
                         "request allowance used."
                     )
 
-            st.success(
-                "Connection verification completed."
-            )
+            st.success("Connection verification completed.")
 
         except Exception as error:
 
-            st.session_state[
-                "api_connection_status"
-            ] = "Failed"
+            st.session_state["api_connection_status"] = "Failed"
 
-            st.error(
-                f"Connection failed: {error}"
-            )
+            st.error(f"Connection failed: {error}")
 
             st.write(
                 "Check your Streamlit Secrets, "
@@ -833,6 +774,177 @@ elif page == "API Connection":
         "connection test does not mean that all these "
         "data sources have already been integrated."
     )
+
+
+# ==========================================
+# GLOBAL COMPETITIONS
+# ==========================================
+
+elif page == "Global Competitions":
+
+    st.title("🌍 Global Competitions")
+
+    st.caption(
+        "Explore available football competitions "
+        "and retrieve their upcoming fixtures."
+    )
+
+    try:
+
+        with st.spinner("Loading global competitions..."):
+
+            competitions = get_current_competitions()
+
+        if not competitions:
+
+            st.warning("No active competitions were returned.")
+
+        else:
+
+            competition_options = {}
+
+            for item in competitions:
+
+                league = item.get("league", {})
+                country = item.get("country", {})
+
+                name = league.get("name", "Unknown")
+                country_name = country.get(
+                    "name", "International"
+                )
+                league_type = league.get("type", "Competition")
+                league_id = league.get("id")
+
+                if league_id is not None:
+
+                    label = (
+                        f"{country_name} — {name} "
+                        f"({league_type})"
+                    )
+
+                    competition_options[label] = item
+
+            selected_label = st.selectbox(
+                "Choose a competition",
+                list(competition_options.keys())
+            )
+
+            selected = competition_options[selected_label]
+
+            league = selected.get("league", {})
+            seasons = selected.get("seasons", [])
+
+            st.divider()
+
+            col1, col2 = st.columns(2)
+
+            with col1:
+                st.metric(
+                    "Competition",
+                    league.get("name", "Unknown")
+                )
+
+            with col2:
+                st.metric(
+                    "Country",
+                    selected.get("country", {}).get(
+                        "name", "International"
+                    )
+                )
+
+            if seasons:
+
+                season_years = sorted(
+                    [s["year"] for s in seasons],
+                    reverse=True
+                )
+
+                selected_season = st.selectbox(
+                    "Select season",
+                    season_years
+                )
+
+                if st.button(
+                    "Load Upcoming Fixtures",
+                    type="primary"
+                ):
+
+                    with st.spinner("Retrieving fixtures..."):
+
+                        fixtures = get_competition_fixtures(
+                            league.get("id"),
+                            selected_season
+                        )
+
+                    if not fixtures:
+
+                        st.info(
+                            "No upcoming fixtures were returned "
+                            "for this competition and season."
+                        )
+
+                    else:
+
+                        rows = []
+
+                        for match in fixtures:
+
+                            fixture = match.get("fixture", {})
+                            teams = match.get("teams", {})
+                            goals = match.get("goals", {})
+                            status = fixture.get("status", {})
+
+                            rows.append({
+                                "Date": fixture.get("date", ""),
+                                "Home Team": teams.get(
+                                    "home", {}
+                                ).get("name", ""),
+                                "Away Team": teams.get(
+                                    "away", {}
+                                ).get("name", ""),
+                                "Score": (
+                                    f"{goals.get('home')}"
+                                    f" - {goals.get('away')}"
+                                    if goals.get("home") is not None
+                                    else "—"
+                                ),
+                                "Status": status.get(
+                                    "long", "Unknown"
+                                )
+                            })
+
+                        st.subheader("Competition Fixtures")
+
+                        st.dataframe(
+                            rows,
+                            use_container_width=True,
+                            hide_index=True
+                        )
+
+                        st.success(
+                            f"Retrieved {len(rows)} fixtures."
+                        )
+
+            else:
+
+                st.warning(
+                    "No season information is available."
+                )
+
+            with st.expander("Competition data coverage"):
+
+                coverage = (
+                    seasons[0].get("coverage", {})
+                    if seasons else {}
+                )
+
+                st.json(coverage)
+
+    except Exception as error:
+
+        st.error(
+            f"Could not load competition data: {error}"
+        )
 
 
 # ==========================================
@@ -877,6 +989,7 @@ elif page == "About":
     st.write("Platform: Version 0.4")
     st.write("Historical model: Time-Weighted Poisson")
     st.write("External data: API-Football connection module")
+    st.write("Global Competitions: Live integration (Stage 1)")
     st.write("Live data intelligence: Under development")
 
 
