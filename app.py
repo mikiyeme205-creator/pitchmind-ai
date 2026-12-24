@@ -2,10 +2,11 @@
 import streamlit as st
 import pandas as pd
 import numpy as np
+import sys
+from pathlib import Path
 
 # ==========================================
-# PITCHMIND AI — VERSION 0.2
-# FOOTBALL DATA LABORATORY
+# PITCHMIND AI — VERSION 0.3
 # ==========================================
 
 st.set_page_config(
@@ -14,34 +15,27 @@ st.set_page_config(
     layout="wide"
 )
 
-# ==========================================
-# DESIGN
-# ==========================================
+# Make engine importable
+ROOT = Path(__file__).parent
+sys.path.insert(0, str(ROOT))
 
-st.title("⚽ PITCHMIND AI")
-st.caption("Understand the game. Predict the possibilities.")
-
-st.divider()
-
-st.header("Football Intelligence Dashboard")
-
-st.write(
-    "A football analytics research platform "
-    "for match data, statistical modelling and "
-    "performance evaluation."
+from engine.prediction_engine import (
+    load_model,
+    calculate_match_prediction
 )
 
 # ==========================================
 # SIDEBAR
 # ==========================================
 
-st.sidebar.title("PITCHMIND AI")
-st.sidebar.caption("Football Analytics Platform")
+st.sidebar.title("⚽ PITCHMIND AI")
+st.sidebar.caption("Football Intelligence Platform")
 
 page = st.sidebar.radio(
     "Navigation",
     [
         "Dashboard",
+        "Match Predictor",
         "Data Laboratory",
         "Model Center",
         "About"
@@ -49,153 +43,23 @@ page = st.sidebar.radio(
 )
 
 st.sidebar.divider()
-st.sidebar.caption("Version 0.2 | Research Edition")
+st.sidebar.caption("Version 0.3")
 
 # ==========================================
-# DATA VALIDATION FUNCTION
+# LOAD MODEL
 # ==========================================
 
-REQUIRED_COLUMNS = [
-    "date",
-    "home_team",
-    "away_team",
-    "home_goals",
-    "away_goals"
-]
+@st.cache_resource
+def get_model():
+    return load_model()
 
-def prepare_dataset(data):
-
-    df = data.copy()
-
-    # Normalize column names
-    df.columns = (
-        df.columns
-        .str.strip()
-        .str.lower()
-        .str.replace(" ", "_")
-    )
-
-    missing = [
-        col for col in REQUIRED_COLUMNS
-        if col not in df.columns
-    ]
-
-    if missing:
-        raise ValueError(
-            "Missing required columns: "
-            + ", ".join(missing)
-        )
-
-    # Optional columns
-    if "league" not in df.columns:
-        df["league"] = "Unknown"
-
-    if "season" not in df.columns:
-        df["season"] = "Unknown"
-
-    # Normalize team names
-    for col in ["home_team", "away_team"]:
-        df[col] = df[col].astype("string").str.strip()
-
-    # Convert dates
-    df["date"] = pd.to_datetime(
-        df["date"],
-        errors="coerce"
-    )
-
-    # Convert scores
-    for col in ["home_goals", "away_goals"]:
-        df[col] = pd.to_numeric(
-            df[col],
-            errors="coerce"
-        )
-
-    # Identify invalid rows
-    invalid_date = df["date"].isna()
-
-    invalid_team = (
-        df["home_team"].isna()
-        | df["away_team"].isna()
-        | (df["home_team"] == "")
-        | (df["away_team"] == "")
-        | (df["home_team"] == "nan")
-        | (df["away_team"] == "nan")
-    )
-
-    invalid_score = (
-        df["home_goals"].isna()
-        | df["away_goals"].isna()
-        | (df["home_goals"] < 0)
-        | (df["away_goals"] < 0)
-        | (df["home_goals"] % 1 != 0)
-        | (df["away_goals"] % 1 != 0)
-    )
-
-    invalid_rows = (
-        invalid_date
-        | invalid_team
-        | invalid_score
-    )
-
-    rejected_count = int(invalid_rows.sum())
-
-    clean = df.loc[~invalid_rows].copy()
-
-    clean["home_goals"] = clean["home_goals"].astype(int)
-    clean["away_goals"] = clean["away_goals"].astype(int)
-
-    clean["league"] = (
-        clean["league"].fillna("Unknown").astype(str)
-    )
-    clean["season"] = (
-        clean["season"].fillna("Unknown").astype(str)
-    )
-
-    # Remove duplicate matches
-    duplicate_mask = clean.duplicated(
-        subset=[
-            "date",
-            "home_team",
-            "away_team",
-            "league",
-            "season"
-        ],
-        keep="first"
-    )
-
-    duplicate_count = int(duplicate_mask.sum())
-
-    clean = clean.loc[~duplicate_mask].copy()
-
-    # Sort chronologically
-    clean = clean.sort_values("date").reset_index(drop=True)
-
-    # Determine match results
-    clean["result"] = np.select(
-        [
-            clean["home_goals"] > clean["away_goals"],
-            clean["home_goals"] == clean["away_goals"]
-        ],
-        [
-            "Home Win",
-            "Draw"
-        ],
-        default="Away Win"
-    )
-
-    clean["total_goals"] = (
-        clean["home_goals"] + clean["away_goals"]
-    )
-
-    report = {
-        "original": len(df),
-        "accepted": len(clean),
-        "rejected": rejected_count,
-        "duplicates": duplicate_count
-    }
-
-    return clean, report
-
+try:
+    model = get_model()
+    model_status = True
+except Exception as error:
+    model = None
+    model_status = False
+    model_error = str(error)
 
 # ==========================================
 # DASHBOARD
@@ -203,47 +67,204 @@ def prepare_dataset(data):
 
 if page == "Dashboard":
 
-    st.subheader("Platform Overview")
+    st.title("⚽ PITCHMIND AI")
 
-    st.info(
-        "Upload a football dataset in the Data Laboratory "
-        "to begin analysing matches."
+    st.caption(
+        "Understand the game. Predict the possibilities."
+    )
+
+    st.divider()
+
+    st.header("Football Intelligence Dashboard")
+
+    st.write(
+        "Explore football statistics and "
+        "probability-based match predictions."
     )
 
     col1, col2, col3 = st.columns(3)
 
-    col1.metric("Analytics Engine", "In Development")
-    col2.metric("Model Versions", "5 Experimental")
-    col3.metric("Data Status", "Awaiting Upload")
+    col1.metric("Platform", "Operational")
+
+    col2.metric(
+        "Prediction Engine",
+        "Online" if model_status else "Offline"
+    )
+
+    col3.metric(
+        "Supported Teams",
+        len(model["teams"]) if model_status else 0
+    )
+
+    if model_status:
+        st.success(
+            "The prediction model loaded successfully."
+        )
+    else:
+        st.error(
+            f"Prediction engine unavailable: {model_error}"
+        )
 
     st.divider()
 
     st.subheader("Platform Modules")
 
+    st.write("⚽ Match Predictor — Generate match probabilities.")
+    st.write("📊 Data Laboratory — Upload historical match data.")
+    st.write("🧠 Model Center — Explore model research.")
+    st.write("📈 Performance Tracking — Planned module.")
+
+# ==========================================
+# MATCH PREDICTOR
+# ==========================================
+
+elif page == "Match Predictor":
+
+    st.title("⚽ Match Predictor")
+
+    st.write(
+        "Generate statistical match predictions "
+        "using the PITCHMIND Time-Weighted Poisson model."
+    )
+
+    if not model_status:
+
+        st.error(
+            "The prediction model could not be loaded."
+        )
+
+        st.stop()
+
+    teams = model["teams"]
+
     col1, col2 = st.columns(2)
 
     with col1:
-        st.markdown("### 📊 Data Laboratory")
-        st.write(
-            "Upload, validate and explore football datasets."
-        )
-
-        st.markdown("### 🧠 Model Center")
-        st.write(
-            "Compare statistical prediction models."
+        home_team = st.selectbox(
+            "Select Home Team",
+            teams,
+            index=0
         )
 
     with col2:
-        st.markdown("### ⚽ Match Analytics")
-        st.write(
-            "Explore match statistics and team performance."
+        away_options = [
+            team for team in teams
+            if team != home_team
+        ]
+
+        away_team = st.selectbox(
+            "Select Away Team",
+            away_options,
+            index=0
         )
 
-        st.markdown("### 📈 Performance Tracking")
-        st.write(
-            "Evaluate predictions against actual results."
-        )
+    st.divider()
 
+    if st.button(
+        "Generate Match Prediction",
+        type="primary",
+        use_container_width=True
+    ):
+
+        try:
+
+            result = calculate_match_prediction(
+                home_team,
+                away_team
+            )
+
+            st.success("Prediction generated successfully!")
+
+            st.subheader("Expected Goals")
+
+            c1, c2 = st.columns(2)
+
+            c1.metric(
+                f"{home_team} Expected Goals",
+                f"{result['home_xg']:.2f}"
+            )
+
+            c2.metric(
+                f"{away_team} Expected Goals",
+                f"{result['away_xg']:.2f}"
+            )
+
+            st.divider()
+
+            st.subheader("Match Outcome Probabilities")
+
+            c1, c2, c3 = st.columns(3)
+
+            c1.metric(
+                "Home Win",
+                f"{result['home_win_probability'] * 100:.2f}%"
+            )
+
+            c2.metric(
+                "Draw",
+                f"{result['draw_probability'] * 100:.2f}%"
+            )
+
+            c3.metric(
+                "Away Win",
+                f"{result['away_win_probability'] * 100:.2f}%"
+            )
+
+            probability_data = pd.DataFrame({
+                "Outcome": [
+                    "Home Win",
+                    "Draw",
+                    "Away Win"
+                ],
+                "Probability": [
+                    result["home_win_probability"],
+                    result["draw_probability"],
+                    result["away_win_probability"]
+                ]
+            })
+
+            st.bar_chart(
+                probability_data.set_index("Outcome")
+            )
+
+            st.divider()
+
+            st.subheader("Most Likely Scorelines")
+
+            score_data = pd.DataFrame([
+                {
+                    "Home Goals": item["home_goals"],
+                    "Away Goals": item["away_goals"],
+                    "Probability": (
+                        f"{item['probability'] * 100:.2f}%"
+                    )
+                }
+                for item in result["top_scorelines"]
+            ])
+
+            st.dataframe(
+                score_data,
+                use_container_width=True,
+                hide_index=True
+            )
+
+            st.caption(
+                f"Model: {result['model_name']} "
+                f"| Version: {result['model_version']}"
+            )
+
+            st.info(
+                "These are statistical estimates based on "
+                "historical data, not guaranteed match outcomes. "
+                "The current model does not account for "
+                "live team news, injuries or lineups."
+            )
+
+        except Exception as error:
+
+            st.error(
+                f"Prediction failed: {error}"
+            )
 
 # ==========================================
 # DATA LABORATORY
@@ -251,20 +272,15 @@ if page == "Dashboard":
 
 elif page == "Data Laboratory":
 
-    st.header("📊 Football Data Laboratory")
+    st.title("📊 Football Data Laboratory")
 
     st.write(
-        "Upload a CSV or Excel dataset containing "
-        "historical football match results."
-    )
-
-    st.caption(
-        "Required columns: date, home_team, away_team, "
-        "home_goals, away_goals."
+        "Upload historical football match data "
+        "for basic exploration."
     )
 
     uploaded_file = st.file_uploader(
-        "Upload football dataset",
+        "Upload CSV or Excel",
         type=["csv", "xlsx"]
     )
 
@@ -273,147 +289,25 @@ elif page == "Data Laboratory":
         try:
 
             if uploaded_file.name.lower().endswith(".csv"):
-                raw_data = pd.read_csv(uploaded_file)
+                df = pd.read_csv(uploaded_file)
             else:
-                raw_data = pd.read_excel(uploaded_file)
+                df = pd.read_excel(uploaded_file)
 
-            clean_data, report = prepare_dataset(raw_data)
+            st.success("File uploaded successfully.")
 
-            st.success("Dataset processed successfully!")
+            st.metric("Dataset Rows", len(df))
+            st.metric("Dataset Columns", len(df.columns))
 
-            # Validation report
-            st.subheader("Data Quality Report")
-
-            c1, c2, c3, c4 = st.columns(4)
-
-            c1.metric("Original Rows", report["original"])
-            c2.metric("Accepted Matches", report["accepted"])
-            c3.metric("Rejected Rows", report["rejected"])
-            c4.metric("Duplicates", report["duplicates"])
-
-            if clean_data.empty:
-
-                st.warning(
-                    "No valid matches remain. "
-                    "Please check your dataset."
-                )
-
-            else:
-
-                # Match statistics
-                st.divider()
-                st.subheader("Match Statistics")
-
-                total_matches = len(clean_data)
-
-                total_teams = len(
-                    set(clean_data["home_team"])
-                    | set(clean_data["away_team"])
-                )
-
-                total_goals = int(
-                    clean_data["total_goals"].sum()
-                )
-
-                average_goals = clean_data[
-                    "total_goals"
-                ].mean()
-
-                col1, col2, col3, col4 = st.columns(4)
-
-                col1.metric("Matches", total_matches)
-                col2.metric("Teams", total_teams)
-                col3.metric("Total Goals", total_goals)
-                col4.metric(
-                    "Goals / Match",
-                    f"{average_goals:.2f}"
-                )
-
-                # Competition information
-                st.divider()
-                st.subheader("Competition Coverage")
-
-                col1, col2 = st.columns(2)
-
-                col1.metric(
-                    "Competitions",
-                    clean_data["league"].nunique()
-                )
-
-                col2.metric(
-                    "Seasons",
-                    clean_data["season"].nunique()
-                )
-
-                st.write(
-                    "Date coverage:",
-                    clean_data["date"].min().date(),
-                    "to",
-                    clean_data["date"].max().date()
-                )
-
-                # Result analysis
-                st.divider()
-                st.subheader("Match Result Distribution")
-
-                result_counts = (
-                    clean_data["result"]
-                    .value_counts()
-                    .reindex(
-                        ["Home Win", "Draw", "Away Win"],
-                        fill_value=0
-                    )
-                )
-
-                st.bar_chart(result_counts)
-
-                result_table = pd.DataFrame({
-                    "Result": result_counts.index,
-                    "Matches": result_counts.values,
-                    "Percentage": (
-                        result_counts.values
-                        / total_matches * 100
-                    ).round(2)
-                })
-
-                st.dataframe(
-                    result_table,
-                    use_container_width=True,
-                    hide_index=True
-                )
-
-                # Preview
-                st.divider()
-                st.subheader("Clean Dataset Preview")
-
-                st.dataframe(
-                    clean_data.head(20),
-                    use_container_width=True
-                )
-
-                # Download
-                csv_data = clean_data.to_csv(
-                    index=False
-                ).encode("utf-8")
-
-                st.download_button(
-                    "Download Clean Dataset",
-                    data=csv_data,
-                    file_name="pitchmind_clean_matches.csv",
-                    mime="text/csv"
-                )
-
-                st.caption(
-                    "Uploaded data is processed during this session. "
-                    "It is not permanently stored."
-                )
+            st.dataframe(
+                df.head(20),
+                use_container_width=True
+            )
 
         except Exception as error:
 
             st.error(
-                f"Dataset processing failed: {error}"
+                f"Could not read dataset: {error}"
             )
-
 
 # ==========================================
 # MODEL CENTER
@@ -421,12 +315,7 @@ elif page == "Data Laboratory":
 
 elif page == "Model Center":
 
-    st.header("🧠 Model Research Center")
-
-    st.write(
-        "PITCHMIND AI currently has five experimental "
-        "models under research."
-    )
+    st.title("🧠 Model Research Center")
 
     models = pd.DataFrame({
         "Model": [
@@ -439,7 +328,7 @@ elif page == "Model Center":
         "Status": [
             "Experimental",
             "Experimental",
-            "Leading Validation Model",
+            "Production Candidate",
             "Experimental",
             "Experimental"
         ]
@@ -451,12 +340,11 @@ elif page == "Model Center":
         hide_index=True
     )
 
-    st.warning(
-        "These models have not yet been exported "
-        "and connected to the production application. "
-        "No live predictions are available yet."
+    st.info(
+        "The current prediction engine uses the "
+        "Time-Weighted Poisson model. Other models "
+        "remain experimental."
     )
-
 
 # ==========================================
 # ABOUT
@@ -464,7 +352,7 @@ elif page == "Model Center":
 
 elif page == "About":
 
-    st.header("About PITCHMIND AI")
+    st.title("About PITCHMIND AI")
 
     st.write(
         """
@@ -473,8 +361,8 @@ elif page == "About":
         historical match analysis and probability-based
         football research.
 
-        Our goal is to build a reliable and transparent
-        analytical system using real football data.
+        The current production candidate is trained on
+        one Premier League 2025–26 dataset.
         """
     )
 
@@ -482,10 +370,10 @@ elif page == "About":
 
     st.markdown(
         """
-        - Data quality and transparency
+        - Transparent statistical predictions
         - Chronological model evaluation
+        - Reliable data processing
         - Reproducible experiments
-        - Honest performance reporting
         - Continuous model improvement
         """
     )
@@ -493,6 +381,6 @@ elif page == "About":
 st.divider()
 
 st.caption(
-    "PITCHMIND AI | Version 0.2 | "
+    "PITCHMIND AI | Version 0.3 | "
     "Football Analytics Research Platform"
 )
